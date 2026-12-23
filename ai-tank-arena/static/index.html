@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI 坦克动荡 · 脚本擂台</title>
+  <style>
+    :root {
+      --bg: #070d1a;
+      --panel: #0f172a;
+      --panel-2: #162036;
+      --border: #1e293b;
+      --accent: #38bdf8;
+      --green: #4ade80;
+      --yellow: #facc15;
+      --red: #f87171;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Microsoft YaHei", "Segoe UI", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: #020617;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+    .brand span.tag {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #0c4a6e;
+      color: #7dd3fc;
+      border: 1px solid #0284c7;
+    }
+    .tabs { display: flex; gap: 8px; align-items: center; }
+    #liveCanvas {
+      width: 100%;
+      max-height: 660px;
+      background: #020617;
+      border: 2px solid #38bdf8;
+      border-radius: 8px;
+      display: block;
+      cursor: crosshair;
+      user-select: none;
+    }
+    .human-card-box {
+      background: #0a192f;
+      border: 1px dashed #38bdf8;
+      border-radius: 6px;
+      padding: 12px;
+      font-size: 12px;
+      line-height: 1.7;
+      color: #bae6fd;
+    }
+    button, select, input, textarea {
+      font-family: inherit;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+    }
+    button { cursor: pointer; transition: background 0.15s, border-color 0.15s; }
+    button:hover:not(:disabled) { border-color: var(--accent); background: #1e293b; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    button.primary { background: #15803d; border-color: var(--green); font-weight: 600; }
+    button.primary:hover:not(:disabled) { background: #16a34a; }
+    button.accent { background: #0369a1; border-color: var(--accent); }
+    button.danger { background: #7f1d1d; border-color: var(--red); }
+    button.warn { background: #78350f; border-color: var(--yellow); }
+    button.tab-btn.active { background: #0284c7; border-color: #7dd3fc; font-weight: 600; }
+    main { padding: 16px 20px 28px; max-width: 1560px; margin: 0 auto; }
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 12px;
+    }
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .countdown-pill {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background: #172554;
+      border: 1px solid #38bdf8;
+      color: #fde047;
+      font-variant-numeric: tabular-nums;
+      display: none;
+    }
+    .countdown-pill.active { display: inline-block; }
+    .countdown-pill.urgent { background: #450a0a; border-color: #ef4444; color: #fca5a5; }
+
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: 370px 1fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1100px) { .lobby-grid { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    #previewCanvas {
+      width: 100%;
+      height: auto;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      display: block;
+    }
+    .prompt-box {
+      width: 100%;
+      height: 175px;
+      resize: vertical;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11px;
+      line-height: 1.4;
+      background: #020617;
+      color: #cbd5e1;
+      margin-top: 8px;
+    }
+    .slots-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(365px, 1fr));
+      gap: 12px;
+    }
+    .slot-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-top: 3px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .slot-card.drop-hover { border-color: var(--yellow); background: #172554; }
+    .slot-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .slot-dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; }
+    .slot-head input[type="text"] { flex: 1; min-width: 85px; padding: 4px 8px; }
+    .pill {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .pill.empty { background: #1e293b; color: #94a3b8; }
+    .pill.generating { background: #0c4a6e; color: #7dd3fc; }
+    .pill.validating { background: #422006; color: #fde047; }
+    .pill.ready { background: #14532d; color: #4ade80; }
+    .pill.SYN, .pill.TLE, .pill.ERR, .pill.error { background: #450a0a; color: #fca5a5; }
+    .slot-tools { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+    .api-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      background: #091224;
+      border: 1px solid #1e3a5f;
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .api-grid input, .api-grid select { padding: 4px 7px; font-size: 12px; width: 100%; }
+    .api-grid .full { grid-column: 1 / -1; }
+    .key-wrap { display: flex; gap: 4px; grid-column: 1 / -1; }
+    .key-wrap input { flex: 1; }
+    .slot-code {
+      width: 100%;
+      height: 132px;
+      resize: vertical;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 12px;
+      line-height: 1.36;
+      background: #020617;
+      color: #e2e8f0;
+    }
+    .slot-msg {
+      font-size: 12px;
+      min-height: 22px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .slot-msg.ok { color: var(--green); }
+    .slot-msg.err { color: var(--red); }
+    .slot-msg.info { color: #7dd3fc; }
+
+    .launch-bar {
+      margin-top: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 12px 14px;
+      background: #0b1324;
+      border: 1px solid #1d4ed8;
+      border-radius: 8px;
+    }
+
+    /* 回放播放器布局 */
+    .replay-layout {
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1120px) { .replay-layout { grid-template-columns: 1fr; } }
+    #replayCanvas {
+      width: 100%;
+      max-height: 660px;
+      background: #020617;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      display: block;
+    }
+    .player-controls {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+    }
+    .player-controls input[type="range"] { flex: 1; min-width: 180px; padding: 0; }
+    .hud-meta { font-size: 13px; color: #cbd5e1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+    .ranking-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .ranking-table th, .ranking-table td { padding: 6px 5px; border-bottom: 1px solid #1e293b; text-align: left; }
+    .ranking-table th { color: var(--muted); font-weight: 600; }
+    .badge-tag {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #1e293b;
+      color: #93c5fd;
+      display: inline-block;
+      margin-left: 4px;
+    }
+    .badge-tag.dnf { background: #450a0a; color: #fca5a5; }
+    .event-list, .history-list {
+      max-height: 205px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .event-item, .history-item {
+      padding: 6px 8px;
+      background: #0b1324;
+      border: 1px solid #1e293b;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .event-item:hover, .history-item:hover { border-color: var(--accent); }
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: #0f172a;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>AI 坦克动荡 · 脚本擂台</span>
+      <span class="tag">Phase 3 · 手动 / API 双模式混编</span>
+    </div>
+    <div class="tabs">
+      <span id="countdownPill" class="countdown-pill">倒计时 05:00</span>
+      <button id="tabLobby" class="tab-btn active" onclick="switchView('lobby')">赛前大厅 &amp; 混编槽位</button>
+      <button id="tabLive" class="tab-btn" onclick="switchView('live')">实时人机战场</button>
+      <button id="tabReplay" class="tab-btn" onclick="switchView('replay')">回放播放器</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- 大厅视图 -->
+    <section id="viewLobby" class="view active">
+      <div class="toolbar">
+        <label>地图尺寸
+          <select id="cfgSize">
+            <option value="10x8" selected>10 × 8（标准）</option>
+            <option value="12x9">12 × 9（大迷宫）</option>
+          </select>
+        </label>
+        <label>槽位数
+          <select id="cfgSlots">
+            <option value="2" selected>2 辆 (1v1)</option>
+            <option value="3">3 辆</option>
+            <option value="4">4 辆混战</option>
+            <option value="6">6 辆混战</option>
+            <option value="8">8 辆大乱斗</option>
+          </select>
+        </label>
+        <label>计时模式
+          <select id="cfgTimerMode">
+            <option value="loose" selected>宽松模式（收尾 +20s 缓冲）</option>
+            <option value="strict">严格 5 分钟模式（到点强制截断）</option>
+          </select>
+        </label>
+        <label>限时(s)
+          <input type="number" id="cfgTimeLimit" value="300" min="10" max="600" style="width:68px;" />
+        </label>
+        <label>超时策略
+          <select id="cfgTimeoutPolicy">
+            <option value="dnf" selected>退赛不刷出 (DNF)</option>
+            <option value="idle">原地罚站</option>
+            <option value="fallback">极简保底脚本</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="cfgZone" checked /> 60s 激光缩圈</label>
+        <label><input type="checkbox" id="cfgNetScore" /> 净分 (杀-自)</label>
+        <button class="accent" id="btnGenMap">生成新迷宫</button>
+        <button id="btnCopyPrompt">复制参赛 Prompt</button>
+      </div>
+
+      <div class="lobby-grid">
+        <div class="card">
+          <h3>
+            <span>本局迷宫预览</span>
+            <span id="mapMetaText" style="font-size:11px;color:#94a3b8;">未生成</span>
+          </h3>
+          <canvas id="previewCanvas" width="800" height="640"></canvas>
+          <div style="margin-top:10px;display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:12px;color:#cbd5e1;">统一参赛 Prompt（自动注入 map.json）</span>
+            <button id="btnCopyPrompt2" style="padding:3px 8px;font-size:12px;">复制</button>
+          </div>
+          <textarea id="promptPreview" class="prompt-box" readonly></textarea>
+          <div style="margin-top:6px;font-size:11px;color:#64748b;">
+            安全提示：API Key 仅保存在当前浏览器 <code>localStorage</code>（BYOK），绝不写入仓库。
+          </div>
+        </div>
+
+        <div>
+          <div id="slotsContainer" class="slots-grid"></div>
+          <div class="launch-bar">
+            <div id="launchSummary" style="font-size:13px;color:#cbd5e1;">请配置槽位（支持手动与 API 混编）</div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="btnFillDemo">填入内置靶机</button>
+              <button id="btnDispatchApi" class="accent">发图开赛 · 并发调用 API 槽位</button>
+              <button id="btnCancelApi" class="danger" style="display:none;">强制中止 API 生成</button>
+              <button id="btnStartMatch" class="primary">启动 150s 对战并看回放</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 实时人机对战视图（玩家纯鼠标操控 vs AI 脚本） -->
+    <section id="viewLive" class="view">
+      <div class="replay-layout">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:10px;flex-wrap:wrap;">
+            <div id="liveHeadline" style="font-size:16px;font-weight:700;color:#38bdf8;">实时人机对战（未开始）</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span id="liveTimerBadge" class="hud-meta">剩余 150.0s</span>
+              <span id="livePhaseBadge" class="pill empty">待机</span>
+              <button id="btnAbortLive" class="danger" style="padding:4px 10px;font-size:12px;">结束本局</button>
+            </div>
+          </div>
+          <canvas id="liveCanvas" width="844" height="684" oncontextmenu="return false;"></canvas>
+          <div class="player-controls" style="justify-content:space-between;">
+            <span style="font-size:13px;color:#bae6fd;">
+              纯鼠标自动跟随：<strong>移动鼠标</strong> 坦克自动朝鼠标行进（靠近停稳） &nbsp;|&nbsp; <strong>左键</strong> 开火 &nbsp;|&nbsp; <strong>右键按住</strong> 原地刹车架枪 &nbsp;|&nbsp; <strong>中键</strong> 后退
+            </span>
+            <button id="btnLiveToReplay" class="accent" style="display:none;">观看本局回放</button>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card">
+            <h3><span>实时战况榜</span></h3>
+            <table class="ranking-table">
+              <thead>
+                <tr><th>选手与来源</th><th>状态</th><th>杀</th><th>自</th></tr>
+              </thead>
+              <tbody id="liveScoreBody"></tbody>
+            </table>
+          </div>
+          <div class="card">
+            <h3><span>实时战报播报</span></h3>
+            <div id="liveEventList" class="event-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 回放播放器视图 -->
+    <section id="viewReplay" class="view">
+      <div class="replay-layout">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <div id="replayHeadline" style="font-size:16px;font-weight:700;color:#fde047;">尚未加载回放</div>
+            <div id="replayPhaseBadge" class="pill empty">待机</div>
+          </div>
+          <canvas id="replayCanvas" width="960" height="720"></canvas>
+          <div class="player-controls">
+            <button id="btnPlayPause" class="primary">播放</button>
+            <button id="btnRestart">重播</button>
+            <select id="selSpeed">
+              <option value="1" selected>1x 速度</option>
+              <option value="2">2x 速度</option>
+              <option value="4">4x 速度</option>
+            </select>
+            <input type="range" id="seekBar" min="0" max="0" value="0" />
+            <span id="timeDisplay" class="hud-meta">0.0s / 0.0s</span>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div class="card">
+            <h3><span>战局结算榜</span><span id="replayFinishReason" style="font-size:11px;color:#94a3b8;"></span></h3>
+            <table class="ranking-table">
+              <thead>
+                <tr><th>#</th><th>选手与来源</th><th>杀</th><th>自</th><th>存活</th></tr>
+              </thead>
+              <tbody id="rankingBody"></tbody>
+            </table>
+          </div>
+
+          <div class="card">
+            <h3><span>击杀与关键事件（点击跳转）</span></h3>
+            <div id="eventList" class="event-list"></div>
+          </div>
+
+          <div class="card">
+            <h3>
+              <span>历史战报 (replays/)</span>
+              <button id="btnRefreshReplays" style="padding:2px 8px;font-size:11px;">刷新</button>
+            </h3>
+            <div id="historyList" class="history-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/static/renderer.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
